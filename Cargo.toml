@@ -1,0 +1,12 @@
+[package]
+name = "clarify"
+version = "0.1.1"
+edition = "2024"
+
+[dependencies]
+crossterm = { version = "0.29", default-features = false, features = ["events"] }
+
+[profile.release]
+lto = true
+strip = true
+opt-level = "s"
