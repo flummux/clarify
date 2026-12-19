@@ -51,3 +51,8 @@ Inside flummux, clarify switches the current client instead of nesting another.
 
 Outside flummux, quitting leaves you in a plain login shell. Inside, it returns
 you to the shell you ran it from.
+
+## Licence
+
+clarify is licensed under either of [MIT](LICENSE-MIT) or
+[Apache-2.0](LICENSE-APACHE), at your option.

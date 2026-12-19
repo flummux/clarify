@@ -2,6 +2,7 @@
 name = "clarify"
 version = "0.1.1"
 edition = "2024"
+license = "MIT OR Apache-2.0"
 
 [dependencies]
 crossterm = { version = "0.29", default-features = false, features = ["events"] }
