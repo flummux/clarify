@@ -25,6 +25,6 @@ fn main() {
 fn exec_shell() {
     let shell = env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into());
     let err = Command::new(&shell).arg("-l").exec();
-    eprintln!("clarigy: cannot run {shell}: {err}");
+    eprintln!("clarify: cannot run {shell}: {err}");
     std::process::exit(1);
 }
