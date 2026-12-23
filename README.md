@@ -10,8 +10,8 @@ A small session picker and manager for the flummux terminal multiplexer.
    Stored
 
  Sessions
-   1  notes  1 window
-   2  work   3 windows  (attached)
+   1 – notes  1 window
+   2 – work   3 windows  (attached)
 ```
 
 ## Install

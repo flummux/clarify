@@ -253,13 +253,16 @@ impl Picker {
         let visible = usize::from(rows).saturating_sub(OTHER_ROWS).max(1);
         let skip = (self.cursor + 1).saturating_sub(NEW_ROWS + visible);
         for (i, s) in self.stored.iter().enumerate().skip(skip).take(visible) {
-            let key = SHORTCUTS.get(i).copied().unwrap_or(' ');
+            let (key, dash) = match SHORTCUTS.get(i) {
+                Some(&key) => (key, '–'),
+                None => (' ', ' '),
+            };
             let plural = if s.windows == 1 { "" } else { "s" };
             let attached = if s.attached { "  (attached)" } else { "" };
             let (mark, name, windows) = (marker(NEW_ROWS + i), &s.name, s.windows);
             line(
                 &mut out,
-                &format!(" {mark} {key}  {name:<width$}  {windows} window{plural}{attached}"),
+                &format!(" {mark} {key} {dash} {name:<width$}  {windows} window{plural}{attached}"),
             )?;
         }
 
