@@ -15,6 +15,7 @@ use std::io::{self, Write};
 
 /// Menu rows before the stored sessions: "Ephemeral" and "Stored".
 const NEW_ROWS: usize = 2;
+const SHORTCUTS: [char; 10] = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
 /// Screen rows that are not stored sessions, with the name box open.
 const OTHER_ROWS: usize = 12;
 const BOX_WIDTH: usize = 34;
@@ -170,6 +171,13 @@ impl Picker {
                 }
             }
             KeyCode::Char('d') if self.selected().is_some() => self.mode = Mode::Kill,
+            KeyCode::Char(c) => {
+                if let Some(i) = SHORTCUTS.iter().position(|&key| key == c)
+                    && let Some(s) = self.stored.get(i)
+                {
+                    return Outcome::Launch(Action::Attach(s.id.clone()));
+                }
+            }
             _ => {}
         }
         Outcome::Continue
@@ -245,12 +253,13 @@ impl Picker {
         let visible = usize::from(rows).saturating_sub(OTHER_ROWS).max(1);
         let skip = (self.cursor + 1).saturating_sub(NEW_ROWS + visible);
         for (i, s) in self.stored.iter().enumerate().skip(skip).take(visible) {
+            let key = SHORTCUTS.get(i).copied().unwrap_or(' ');
             let plural = if s.windows == 1 { "" } else { "s" };
             let attached = if s.attached { "  (attached)" } else { "" };
             let (mark, name, windows) = (marker(NEW_ROWS + i), &s.name, s.windows);
             line(
                 &mut out,
-                &format!(" {mark} {name:<width$}  {windows} window{plural}{attached}"),
+                &format!(" {mark} {key}  {name:<width$}  {windows} window{plural}{attached}"),
             )?;
         }
 
@@ -261,7 +270,7 @@ impl Picker {
         match &self.mode {
             Mode::Menu => dim(
                 &mut out,
-                " [j/↓ k/↑] move  [↵] select  [r] rename  [d] kill  [^C] plain shell",
+                " [j/↓ k/↑] move  [↵] select  [1-9,0] attach  [r] rename  [d] kill  [^C] shell",
             )?,
             Mode::Name { rename, buf } => {
                 let title = if *rename { " Rename " } else { " Name " };
@@ -363,11 +372,39 @@ mod tests {
     }
 
     #[test]
+    fn digits_attach_by_stored_session_position() {
+        let mut p = picker();
+        for c in ['2', '0'] {
+            assert!(matches!(press(&mut p, KeyCode::Char(c)), Outcome::Continue));
+        }
+        p.stored = (1..=11)
+            .map(|i| Session {
+                id: format!("${i}"),
+                name: format!("work{i:02}"),
+                windows: 1,
+                attached: false,
+                ephemeral: false,
+            })
+            .collect();
+        press(&mut p, KeyCode::End);
+        for (i, c) in "1234567890".chars().enumerate() {
+            assert!(matches!(
+                press(&mut p, KeyCode::Char(c)),
+                Outcome::Launch(Action::Attach(id)) if id == format!("${}", i + 1)
+            ));
+        }
+        assert!(matches!(
+            press(&mut p, KeyCode::Enter),
+            Outcome::Launch(Action::Attach(id)) if id == "$11"
+        ));
+    }
+
+    #[test]
     fn names_a_stored_session_or_leaves_it_to_flummux() {
         // j and k are text in the name box, not movement
         assert!(matches!(
-            type_name(&mut picker(), "jk"),
-            Outcome::Launch(Action::Stored(Some(n))) if n == "jk"
+            type_name(&mut picker(), "jk10"),
+            Outcome::Launch(Action::Stored(Some(n))) if n == "jk10"
         ));
         assert!(matches!(
             type_name(&mut picker(), ""),

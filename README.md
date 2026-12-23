@@ -10,8 +10,8 @@ A small session picker and manager for the flummux terminal multiplexer.
    Stored
 
  Sessions
-   notes  1 window
-   work   3 windows  (attached)
+   1  notes  1 window
+   2  work   3 windows  (attached)
 ```
 
 ## Install
@@ -45,6 +45,7 @@ Inside flummux, clarify switches the current client instead of nesting another.
 | `j` / `k`, `↓` / `↑` | Move |
 | `g` / `G`, `Home` / `End` | Jump to first / last |
 | `Enter` | Select |
+| `1`–`9`, `0` | Attach immediately to the first ten stored sessions in alphabetical order (`0` selects the tenth) |
 | `r` | Rename the selected session |
 | `d` | Kill the selected session (asks first) |
 | `q`, `Esc`, `Ctrl-C` | Quit |
