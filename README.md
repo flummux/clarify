@@ -16,7 +16,8 @@ A small session picker and manager for the flummux terminal multiplexer.
 
 ## Install
 
-Requires Rust 1.88 or later, and `flummux` on your `PATH` or in `~/.cargo/bin`.
+Requires Rust 1.88 or later, and a `flummux` that has the `session_activity`
+format variable on your `PATH` or in `~/.cargo/bin`.
 
 ```sh
 cargo install --git https://github.com/flummux/clarify
@@ -36,6 +37,9 @@ whenever you open a window.
   name already exists, you are attached to it.
 - Selecting a session under **Sessions** attaches to it.
 
+Sessions are listed most recently used first. To list them by name instead, run
+`clarify --sort-by alphabetic`; the default is `--sort-by latest`.
+
 Inside flummux, clarify switches the current client instead of nesting another.
 
 ### Keys
@@ -45,7 +49,7 @@ Inside flummux, clarify switches the current client instead of nesting another.
 | `j` / `k`, `↓` / `↑` | Move |
 | `g` / `G`, `Home` / `End` | Jump to first / last |
 | `Enter` | Select |
-| `1`–`9`, `0` | Attach immediately to the first ten stored sessions in alphabetical order (`0` selects the tenth) |
+| `1`–`9`, `0` | Attach immediately to the first ten sessions listed (`0` selects the tenth) |
 | `r` | Rename the selected session |
 | `d` | Kill the selected session (asks first) |
 | `q`, `Esc`, `Ctrl-C` | Quit |

@@ -1,6 +1,6 @@
 //! The picker's screen and keys.
 
-use crate::flummux::{self, Action, Session};
+use crate::flummux::{self, Action, Session, SortBy};
 use crossterm::{
     cursor::{Hide, MoveTo, Show},
     event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers},
@@ -57,6 +57,7 @@ enum Outcome {
 }
 
 struct Picker {
+    sort: SortBy,
     stored: Vec<Session>,
     /// Names the hidden ephemeral sessions hold.
     taken: Vec<String>,
@@ -66,8 +67,8 @@ struct Picker {
 }
 
 /// Run the picker. `None` means the user quit without choosing.
-pub fn pick() -> io::Result<Option<Action>> {
-    let mut picker = Picker::new();
+pub fn pick(sort: SortBy) -> io::Result<Option<Action>> {
+    let mut picker = Picker::new(sort);
     picker.refresh();
     let _guard = TermGuard::new()?;
     loop {
@@ -86,8 +87,9 @@ pub fn pick() -> io::Result<Option<Action>> {
 }
 
 impl Picker {
-    fn new() -> Self {
+    fn new(sort: SortBy) -> Self {
         Picker {
+            sort,
             stored: Vec::new(),
             taken: Vec::new(),
             cursor: 0,
@@ -97,7 +99,7 @@ impl Picker {
     }
 
     fn refresh(&mut self) {
-        match flummux::list_sessions() {
+        match flummux::list_sessions(self.sort) {
             Ok(sessions) => {
                 let (ephemeral, stored): (Vec<_>, _) =
                     sessions.into_iter().partition(|s| s.ephemeral);
@@ -224,7 +226,7 @@ impl Picker {
         }
         self.mode = Mode::Menu;
         self.refresh();
-        // The list is in name order: keep the cursor on the renamed session.
+        // The order may have changed: keep the cursor on the renamed session.
         if let Some(i) = self.stored.iter().position(|s| s.id == id) {
             self.cursor = NEW_ROWS + i;
         }
@@ -333,12 +335,13 @@ mod tests {
     use super::*;
 
     fn picker() -> Picker {
-        let mut p = Picker::new();
+        let mut p = Picker::new(SortBy::Latest);
         p.stored = vec![Session {
             id: "$7".into(),
             name: "work".into(),
             windows: 1,
             attached: false,
+            activity: 0,
             ephemeral: false,
         }];
         p.taken = vec!["0".into()];
@@ -386,6 +389,7 @@ mod tests {
                 name: format!("work{i:02}"),
                 windows: 1,
                 attached: false,
+                activity: 0,
                 ephemeral: false,
             })
             .collect();
