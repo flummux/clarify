@@ -1,6 +1,7 @@
 //! Everything that talks to the `flummux` binary.
 
 use std::{
+    cmp::Reverse,
     env,
     ffi::OsStr,
     io,
@@ -34,7 +35,18 @@ pub struct Session {
     pub name: String,
     pub windows: u32,
     pub attached: bool,
+    /// When it was last used, in seconds since the Unix epoch.
+    pub activity: u64,
     pub ephemeral: bool,
+}
+
+/// The order the picker lists sessions in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SortBy {
+    /// By name.
+    Alphabetic,
+    /// The last used first.
+    Latest,
 }
 
 #[derive(Debug)]
@@ -78,24 +90,35 @@ fn run<S: AsRef<OsStr>>(args: &[S]) -> Result<String, String> {
     }
 }
 
-/// Every session, ephemeral ones included.
-pub fn list_sessions() -> Result<Vec<Session>, String> {
+/// Every session, ephemeral ones included, in `sort` order.
+pub fn list_sessions(sort: SortBy) -> Result<Vec<Session>, String> {
     let format = format!(
-        "#{{session_id}}\t#{{session_windows}}\t#{{session_attached}}\t#{{{EPHEMERAL_TAG}}}\t#{{session_name}}"
+        "#{{session_id}}\t#{{session_windows}}\t#{{session_attached}}\t#{{session_activity}}\t#{{{EPHEMERAL_TAG}}}\t#{{session_name}}"
     );
     match run(&["list-sessions", "-F", &format]) {
-        Ok(out) => Ok(out.lines().filter_map(parse_session).collect()),
+        Ok(out) => Ok(parse_listing(&out, sort)),
         Err(e) if e.contains("no server running") => Ok(Vec::new()),
         Err(e) => Err(e),
     }
 }
 
+fn parse_listing(out: &str, sort: SortBy) -> Vec<Session> {
+    let mut sessions: Vec<_> = out.lines().filter_map(parse_session).collect();
+    // flummux lists in name order. The sort is stable, so sessions used in the
+    // same second stay in it.
+    if sort == SortBy::Latest {
+        sessions.sort_by_key(|s| Reverse(s.activity));
+    }
+    sessions
+}
+
 fn parse_session(line: &str) -> Option<Session> {
-    let mut f = line.splitn(5, '\t');
+    let mut f = line.splitn(6, '\t');
     Some(Session {
         id: f.next()?.to_string(),
         windows: f.next()?.parse().ok()?,
         attached: f.next()? != "0",
+        activity: f.next()?.parse().ok()?,
         ephemeral: !f.next()?.is_empty(),
         name: f.next()?.to_string(),
     })
@@ -175,11 +198,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn lists_in_the_order_asked_for() {
+        let out = "$1\t1\t0\t100\t\ta\n$2\t1\t0\t300\t\tb\n\
+                   $3\t1\t0\t200\t\tc\n$4\t1\t0\t300\t\td\n";
+        let names = |sort| -> Vec<_> {
+            let sessions = parse_listing(out, sort);
+            sessions.into_iter().map(|s| s.name).collect()
+        };
+        assert_eq!(names(SortBy::Latest), ["b", "d", "c", "a"]); // b and d tie: name order
+        assert_eq!(names(SortBy::Alphabetic), ["a", "b", "c", "d"]);
+    }
+
+    #[test]
     fn parses_a_listing_line() {
-        let s = parse_session("$3\t2\t1\t\tmy work").unwrap();
+        let s = parse_session("$3\t2\t1\t1700000000\t\tmy work").unwrap();
         assert_eq!((s.id.as_str(), s.name.as_str()), ("$3", "my work"));
         assert_eq!((s.windows, s.attached, s.ephemeral), (2, true, false));
-        assert!(parse_session("$4\t1\t0\t1\t0").unwrap().ephemeral);
+        assert_eq!(s.activity, 1_700_000_000);
+        assert!(
+            parse_session("$4\t1\t0\t1700000000\t1\t0")
+                .unwrap()
+                .ephemeral
+        );
         assert_eq!(parse_session("garbage"), None);
     }
 
